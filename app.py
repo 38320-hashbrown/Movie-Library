@@ -3,6 +3,7 @@ import sqlite3
 import os
 import textwrap
 import hashlib
+import base64
 from datetime import date
 from PIL import Image, ImageDraw, ImageFont
 
@@ -103,6 +104,13 @@ def hash_password(password):
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
+def obter_imagem_base64(caminho):
+    if os.path.exists(caminho):
+        with open(caminho, "rb") as f:
+            return base64.b64encode(f.read()).decode("utf-8")
+    return ""
+
+
 def cor_texto_contraste(hex_cor):
     try:
         hex_cor = (hex_cor or "#1E3A8A").lstrip("#")
@@ -115,7 +123,6 @@ def cor_texto_contraste(hex_cor):
 
 def carregar_fonte(nome_fonte, tamanho=28):
     candidatos = FONTES_DISPONIVEIS.get(nome_fonte, ["arial.ttf"])
-    # Fontes de reserva comuns em Linux (Streamlit Cloud)
     candidatos = list(candidatos) + [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -127,7 +134,6 @@ def carregar_fonte(nome_fonte, tamanho=28):
             return ImageFont.truetype(ficheiro, size=int(tamanho))
         except OSError:
             continue
-    # No Pillow mais recente, load_default aceita o parâmetro size
     try:
         return ImageFont.load_default(size=int(tamanho))
     except TypeError:
@@ -349,22 +355,72 @@ else:
     # --- APLICAÇÃO PRINCIPAL ---
     user_atual = st.session_state.utilizador_atual
 
-    col_titulo, col_user = st.columns([4, 1])
-    with col_titulo:
-        st.title("MYMovie")
-    with col_user:
-        st.write("")
-        st.caption(f"Conta: **{user_atual}**")
-        if st.button("Sair", key="btn_sair", use_container_width=True):
-            st.session_state.utilizador_atual = None
-            st.session_state.mostrar_form = False
-            st.rerun()
+    img_b64 = ""
+    mime_type = "image/jpeg"
+    for nome_img, mime in [
+        ("fundo_topo.jpg", "image/jpeg"),
+        ("fundo_topo.jpg.jpg", "image/jpeg"),
+        ("fundo_topo.jpeg", "image/jpeg"),
+        ("fundo_topo.jpeg.jpg", "image/jpeg"),
+        ("fundo_topo.png", "image/png"),
+        ("fundo_topo.webp", "image/webp"),
+    ]:
+        caminho_teste = os.path.join(BASE_DIR, nome_img)
+        if os.path.exists(caminho_teste):
+            img_b64 = obter_imagem_base64(caminho_teste)
+            mime_type = mime
+            break
 
-    # Botão principal bem visível para abrir/fechar o formulário
-    txt_btn = "✖ Fechar formulário" if st.session_state.mostrar_form else "➕ Adicionar Novo Filme"
-    if st.button(txt_btn, type="primary", use_container_width=True):
-        st.session_state.mostrar_form = not st.session_state.mostrar_form
-        st.rerun()
+    if img_b64:
+        st.markdown(
+            f"""
+            <style>
+            .st-key-cabecalho_topo {{
+                background-image: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)),
+                                  url("data:{mime_type};base64,{img_b64}");
+                background-size: cover;
+                background-position: center;
+                padding: 1.5rem 2rem;
+                border-radius: 12px;
+                margin-bottom: 1rem;
+            }}
+            .st-key-cabecalho_topo h1,
+            .st-key-cabecalho_topo p,
+            .st-key-cabecalho_topo span {{
+                color: #FFFFFF !important;
+            }}
+            .st-key-btn_sair button {{
+                background-color: rgba(0, 0, 0, 0.65) !important;
+                border: 1px solid #FFFFFF !important;
+                color: #FFFFFF !important;
+            }}
+            .st-key-btn_sair button:hover {{
+                background-color: #DC2626 !important;
+                border-color: #DC2626 !important;
+            }}
+            </style>
+            """,
+            unsafe_allow_html=True
+        )
+    else:
+        st.error(f"Imagem não encontrada em: {BASE_DIR}")
+
+    with st.container(key="cabecalho_topo"):
+        col_titulo, col_user = st.columns([4, 1])
+        with col_titulo:
+            st.title("MYMovie")
+        with col_user:
+            st.write("")
+            st.caption(f"Conta: **{user_atual}**")
+            if st.button("Sair", key="btn_sair", use_container_width=True):
+                st.session_state.utilizador_atual = None
+                st.session_state.mostrar_form = False
+                st.rerun()
+
+        txt_btn = "✖ Fechar formulário" if st.session_state.mostrar_form else "➕ Adicionar Novo Filme"
+        if st.button(txt_btn, type="primary", use_container_width=True):
+            st.session_state.mostrar_form = not st.session_state.mostrar_form
+            st.rerun()
 
     if st.session_state.mostrar_form:
         with st.form("form_novo_filme", border=True):
