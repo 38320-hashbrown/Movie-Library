@@ -115,12 +115,23 @@ def cor_texto_contraste(hex_cor):
 
 def carregar_fonte(nome_fonte, tamanho=28):
     candidatos = FONTES_DISPONIVEIS.get(nome_fonte, ["arial.ttf"])
+    # Fontes de reserva comuns em Linux (Streamlit Cloud)
+    candidatos = list(candidatos) + [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    ]
     for ficheiro in candidatos:
         try:
-            return ImageFont.truetype(ficheiro, tamanho)
+            return ImageFont.truetype(ficheiro, size=int(tamanho))
         except OSError:
             continue
-    return ImageFont.load_default()
+    # No Pillow mais recente, load_default aceita o parâmetro size
+    try:
+        return ImageFont.load_default(size=int(tamanho))
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def extrair_ano(valor):
