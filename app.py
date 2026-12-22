@@ -10,8 +10,10 @@ from PIL import Image, ImageDraw, ImageFont
 # Caminhos seguros na mesma pasta do app.py
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CAPAS_DIR = os.path.join(BASE_DIR, "capas")
+FONTES_DIR = os.path.join(BASE_DIR, "fontes")
 DB_PATH = os.path.join(BASE_DIR, "filmes.db")
 os.makedirs(CAPAS_DIR, exist_ok=True)
+os.makedirs(FONTES_DIR, exist_ok=True)
 
 st.set_page_config(page_title="MYMovie", layout="wide")
 
@@ -122,8 +124,23 @@ def cor_texto_contraste(hex_cor):
 
 
 def carregar_fonte(nome_fonte, tamanho=28):
-    candidatos = FONTES_DISPONIVEIS.get(nome_fonte, ["arial.ttf"])
-    candidatos = list(candidatos) + [
+    nomes = FONTES_DISPONIVEIS.get(nome_fonte, ["arial.ttf"])
+    nomes_lower = [n.lower() for n in nomes]
+    candidatos = []
+
+    # 1. Procura na pasta fontes/ ignorando maiúsculas/minúsculas (ideal para Linux)
+    if os.path.isdir(FONTES_DIR):
+        for arq in os.listdir(FONTES_DIR):
+            if arq.lower() in nomes_lower:
+                candidatos.append(os.path.join(FONTES_DIR, arq))
+
+    # 2. Procura caminhos exatos (local + raiz + sistema)
+    for n in nomes:
+        candidatos.append(os.path.join(FONTES_DIR, n))
+        candidatos.append(os.path.join(BASE_DIR, n))
+        candidatos.append(n)
+
+    candidatos += [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -515,3 +532,8 @@ else:
 
     with aba_q:
         mostrar_grelha_filmes(quero_ver, "quero_ver", user_atual)
+
+    # Linha de diagnóstico (podes apagar depois de confirmar que está tudo certo)
+    st.divider()
+    arquivos_fontes = os.listdir(FONTES_DIR) if os.path.isdir(FONTES_DIR) else []
+    st.caption(f"Fontes detetadas em `{FONTES_DIR}`: {arquivos_fontes}")
